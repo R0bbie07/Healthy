@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <title>Morning Routine</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;background:#0a0a0a;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace}
+    .widget{width:320px;height:320px;background:#111;border-radius:24px;border:1.5px solid #222;padding:20px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+    .progress-bar{position:absolute;top:0;left:0;height:3px;background:var(--col);transition:width 1s linear;border-radius:24px 0 0 0}
+    .tag{font-size:9px;font-weight:500;letter-spacing:.15em;color:var(--col);background:var(--col-bg);padding:3px 8px;border-radius:4px}
+    .count{color:#444;font-size:10px}
+    .name{color:#fff;font-size:17px;font-weight:500;line-height:1.2;margin-bottom:6px}
+    .cue{color:#555;font-size:10px;line-height:1.5}
+    .timer{font-size:52px;font-weight:300;color:var(--col);letter-spacing:-.02em;line-height:1;text-align:center}
+    .controls{display:flex;gap:8px}
+    .btn-main{flex:1;height:40px;border-radius:10px;font-size:11px;font-weight:500;letter-spacing:.1em;cursor:pointer;border:none;transition:all .15s}
+    .btn-next{width:40px;height:40px;border-radius:10px;background:#1a1a1a;color:#555;font-size:18px;border:1px solid #222;cursor:pointer}
+    .done{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+    .done-icon{font-size:36px;color:#00ff87}
+    .done-title{color:#fff;font-size:16px;font-weight:500}
+    .done-sub{color:#555;font-size:11px}
+    .reset-btn{margin-top:8px;padding:8px 20px;border:1px solid #333;border-radius:8px;color:#888;font-size:11px;letter-spacing:.1em;background:none;cursor:pointer;font-family:'DM Mono',monospace}
+    .header{display:flex;justify-content:space-between;align-items:center}
+  </style>
+</head>
+<body>
+<div class="widget" id="w">
+  <div class="progress-bar" id="bar"></div>
+  <div id="main"></div>
+</div>
+
+<script>
+const routine = [
+  {name:"90/90 Hip Stretch",duration:120,cat:"MOB",cue:"Tuck pelvis under. Both sides.",col:"#00ff87"},
+  {name:"Couch Stretch",duration:120,cat:"MOB",cue:"Squeeze glute on back leg. Both sides.",col:"#00ff87"},
+  {name:"Thoracic Foam Roll",duration:60,cat:"MOB",cue:"Arms crossed. Breathe out at bottom.",col:"#00ff87"},
+  {name:"Dead Bugs",duration:90,cat:"CORE",cue:"Lower back flat. Ribs DOWN. 3×8 each side.",col:"#60a5fa"},
+  {name:"Glute Bridges",duration:90,cat:"STR",cue:"Tuck pelvis at top. Squeeze hard. 3×15.",col:"#f59e0b"},
+  {name:"Clamshells",duration:90,cat:"STR",cue:"Band above knees. Don't roll back. 3×12.",col:"#f59e0b"},
+  {name:"Copenhagen Planks",duration:60,cat:"STR",cue:"Straight line. Hips up. 3×20s each side.",col:"#f59e0b"},
+  {name:"Single Leg RDL",duration:90,cat:"EXP",cue:"Hinge at hip. Feel the hamstring. 3×8.",col:"#ef4444"},
+  {name:"A-Skips",duration:45,cat:"EXP",cue:"Toes up. Punch the ground. 3×10m.",col:"#ef4444"},
+  {name:"Single Leg Balance",duration:60,cat:"STB",cue:"Eyes closed when ready. 30s each side.",col:"#a78bfa"},
+  {name:"Wall Posture Drill",duration:60,cat:"STB",cue:"Lower back flat on wall. Remember this.",col:"#a78bfa"},
+];
+
+let cur=0, timeLeft=routine[0].duration, running=false, interval=null, done=false;
+
+function fmt(s){return`${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`}
+
+function setColor(col){
+  document.documentElement.style.setProperty('--col',col);
+  document.documentElement.style.setProperty('--col-bg',col+'18');
+}
+
+function updateBar(){
+  const progress=(cur+(1-timeLeft/routine[cur].duration))/routine.length;
+  document.getElementById('bar').style.width=(progress*100)+'%';
+}
+
+function render(){
+  const el=document.getElementById('main');
+  if(done){
+    el.innerHTML=`
+      <div class="done">
+        <div class="done-icon">✓</div>
+        <div class="done-title">Done. 25 mins.</div>
+        <div class="done-sub">Body banked.</div>
+        <button class="reset-btn" onclick="reset()">RESET</button>
+      </div>`;
+    return;
+  }
+  const ex=routine[cur];
+  setColor(ex.col);
+  el.innerHTML=`
+    <div style="display:flex;flex-direction:column;gap:16px;height:280px;justify-content:space-between">
+      <div class="header">
+        <span class="tag">${ex.cat}</span>
+        <span class="count">${cur+1}/${routine.length}</span>
+      </div>
+      <div>
+        <div class="name">${ex.name}</div>
+        <div class="cue">${ex.cue}</div>
+      </div>
+      <div class="timer">${fmt(timeLeft)}</div>
+      <div class="controls">
+        <button class="btn-main" id="startBtn" onclick="toggle()"
+          style="${running?`background:#1a1a1a;color:${ex.col};border:1px solid ${ex.col}30`:`background:${ex.col};color:#000;border:none`}">
+          ${running?'PAUSE':'START'}
+        </button>
+        <button class="btn-next" onclick="next()">›</button>
+      </div>
+    </div>`;
+  updateBar();
+}
+
+function tick(){
+  timeLeft--;
+  if(timeLeft<=0){
+    clearInterval(interval);
+    running=false;
+    if(cur<routine.length-1){cur++;timeLeft=routine[cur].duration;}
+    else{done=true;}
+  }
+  render();
+}
+
+function toggle(){
+  if(running){clearInterval(interval);running=false;}
+  else{running=true;interval=setInterval(tick,1000);}
+  render();
+}
+
+function next(){
+  clearInterval(interval);running=false;
+  if(cur<routine.length-1){cur++;timeLeft=routine[cur].duration;}
+  else{done=true;}
+  render();
+}
+
+function reset(){
+  clearInterval(interval);cur=0;timeLeft=routine[0].duration;running=false;done=false;
+  render();
+}
+
+setColor(routine[0].col);
+render();
+</script>
+</body>
+</html>
